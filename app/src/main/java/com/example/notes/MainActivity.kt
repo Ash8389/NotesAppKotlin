@@ -310,6 +310,10 @@ fun ChangeScreen(
     LaunchedEffect(currentRoute) {
         if (currentRoute == ScreenName.HomeScreen.name) {
             showColorOptions.value = false
+            title.value = ""
+            description.value = ""
+            reminder.value = null
+            colorIndex.value = 0
         }
     }
 
