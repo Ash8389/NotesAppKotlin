@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import io.github.jan.supabase.gotrue.SessionStatus
 import javax.inject.Inject
 
 sealed class AuthState {
@@ -29,14 +30,22 @@ class AuthViewModel @Inject constructor(
     val authState: StateFlow<AuthState> = _authState.asStateFlow()
 
     init {
-        checkSession()
-    }
-
-    fun checkSession() {
-        if (authRepository.isUserLoggedIn()) {
-            _authState.value = AuthState.Authenticated
-        } else {
-            _authState.value = AuthState.Unauthenticated
+        viewModelScope.launch {
+            authRepository.sessionStatus.collect { status ->
+                when (status) {
+                    is SessionStatus.Authenticated -> _authState.value = AuthState.Authenticated
+                    is SessionStatus.LoadingFromStorage -> _authState.value = AuthState.Loading
+                    is SessionStatus.NetworkError -> _authState.value = AuthState.Error("Network Error")
+                    is SessionStatus.NotAuthenticated -> {
+                        if (_authState.value !is AuthState.Initial) {
+                             _authState.value = AuthState.Unauthenticated
+                        } else {
+                             // Keep Initial or set to Unauthenticated if we are sure
+                             _authState.value = AuthState.Unauthenticated
+                        }
+                    }
+                }
+            }
         }
     }
 

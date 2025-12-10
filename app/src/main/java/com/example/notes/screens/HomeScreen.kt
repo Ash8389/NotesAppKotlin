@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -61,6 +62,7 @@ fun HomeScreen(
 }
 
 //@Preview
+@OptIn(ExperimentalFoundationApi::class)
 @SuppressLint("SimpleDateFormat")
 @Composable
 fun NotesList(
@@ -76,9 +78,10 @@ fun NotesList(
             modifier = Modifier,
             columns = StaggeredGridCells.Fixed(2),
             content = {
-                items(listOfNotes) { item->
+                items(listOfNotes, key = { it.id }) { item->
                     val date = SimpleDateFormat("dd/MM/yyyy hh:mm").format(item.date)
                     NoteCard(
+                        modifier = Modifier.animateItem(),
                         title = item.title,
                         description = item.description,
                         date = date,

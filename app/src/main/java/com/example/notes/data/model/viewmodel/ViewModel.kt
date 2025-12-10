@@ -34,16 +34,29 @@ class NotesViewModel @Inject constructor(
     private val _notes = MutableStateFlow<List<NotesDataModel>>(emptyList())
     val notes: StateFlow<List<NotesDataModel>> = _notes.asStateFlow()
 
+    private val _searchQuery = MutableStateFlow("")
+    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+
+    fun onSearchQueryChange(query: String) {
+        _searchQuery.value = query
+    }
+
     init {
         // Observe local database changes and filter out deleted notes for the UI
         viewModelScope.launch(Dispatchers.IO) {
             combine(
                 repository.getAllNotes().distinctUntilChanged(),
-                authRepository.sessionStatus
-            ) { notes, status ->
+                authRepository.sessionStatus,
+                _searchQuery
+            ) { notes, status, query ->
                 val userId = authRepository.getCurrentUserId() ?: ""
                 if (status is SessionStatus.Authenticated) {
-                    notes.filter { it.syncState != SyncState.DELETED && it.userId == userId }
+                    notes.filter { note ->
+                        val matchesUser = note.userId == userId
+                        val isNotDeleted = note.syncState != SyncState.DELETED
+                        val matchesQuery = note.title.contains(query, ignoreCase = true)
+                        matchesUser && isNotDeleted && matchesQuery
+                    }
                 } else {
                     emptyList()
                 }
@@ -123,7 +136,10 @@ class NotesViewModel @Inject constructor(
     }
 
 
-    fun sort() = _notes.update { it.sortedByDescending { it.isPinned } }
+    fun sort() = _notes.update { 
+        it.sortedWith(compareByDescending<NotesDataModel> { note -> note.isPinned }
+            .thenByDescending { note -> note.date }) 
+    }
 
     // ------------------------------------------------------------------
     // Add note locally, mark as pending for sync

@@ -10,7 +10,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -32,12 +35,18 @@ fun InputScreen(
     currNote: NotesDataModel,
     colorIndex: Int = 0,
     saveData : () -> Unit,
+    onNoteContentFocus: () -> Unit = {}
 ) {
     val date : String = SimpleDateFormat("dd/MM/YYYY HH:mm").format(currNote?.date)
     val colorOption = com.example.notes.widget.ColorOption.values().getOrElse(colorIndex) { com.example.notes.widget.ColorOption.Default }
     val isDefault = colorIndex == 0
     val backgroundColor = if (isDefault) androidx.compose.material3.MaterialTheme.colorScheme.background else colorOption.darkColor
     val textColor = if (isDefault) androidx.compose.material3.MaterialTheme.colorScheme.onBackground else androidx.compose.ui.graphics.Color.White
+    val focusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) {
+        focusRequester.requestFocus()
+    }
 
     Column(modifier = modifier.background(backgroundColor)) {
         GetInput(value = title, onValueChange = onTitleChange,
@@ -50,7 +59,8 @@ fun InputScreen(
             ),
             saveData = {},
             modifier = Modifier.fillMaxWidth(),
-            textColor = textColor
+            textColor = textColor,
+            onFocus = onNoteContentFocus
         )
 
         Text(
@@ -71,8 +81,11 @@ fun InputScreen(
                 imeAction = ImeAction.Default,
             ),
             saveData = { saveData() },
-            modifier = Modifier.fillMaxSize(),
-            textColor = textColor
+            modifier = Modifier
+                .fillMaxSize()
+                .focusRequester(focusRequester),
+            textColor = textColor,
+            onFocus = onNoteContentFocus
         )
 
 

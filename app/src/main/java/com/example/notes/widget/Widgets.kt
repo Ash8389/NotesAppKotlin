@@ -3,11 +3,13 @@ package com.example.notes.widget
 import android.content.Context
 import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +34,8 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.Button
@@ -49,9 +53,13 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -204,12 +212,65 @@ fun AppBar(
     showColorToggle: () -> Unit,
     onSignOut: () -> Unit,
     navController: NavHostController,
+    searchQuery: String = "",
+    onSearchQueryChange: (String) -> Unit = {},
+    isSearchActive: Boolean,
+    onSearchActiveChange: (Boolean) -> Unit
 ) {
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
+    val focusRequester = remember { FocusRequester() }
+
+    if (isSearchActive && currentBackStackEntry?.destination?.route == ScreenName.HomeScreen.name) {
+        BackHandler {
+            if (searchQuery.isNotEmpty()) {
+                onSearchQueryChange("")
+            } else {
+                onSearchActiveChange(false)
+            }
+        }
+    }
+
+    LaunchedEffect(isSearchActive) {
+        if (isSearchActive) {
+            focusRequester.requestFocus()
+        }
+    }
+
     TopAppBar(
         title = {
             if (currentBackStackEntry?.destination?.route == ScreenName.HomeScreen.name && selectedNotes == 0){
-                Text(text = "Notes", fontSize = 40.sp, fontWeight = FontWeight.Bold)
+                if (isSearchActive) {
+                     TextField(
+                        value = searchQuery,
+                        onValueChange = onSearchQueryChange,
+                        placeholder = { Text("Search...") },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(focusRequester),
+                        singleLine = true,
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent
+                        ),
+                        trailingIcon = {
+                             Icon(
+                                imageVector = Icons.Filled.Close,
+                                contentDescription = "Close Search",
+                                modifier = Modifier.clickable {
+                                    if (searchQuery.isNotEmpty()) {
+                                        onSearchQueryChange("")
+                                    } else {
+                                        onSearchActiveChange(false)
+                                    }
+                                }
+                            )
+                        }
+                    )
+                } else {
+                    Text(text = "Notes", fontSize = 40.sp, fontWeight = FontWeight.Bold)
+                }
             }
         },
         navigationIcon = {
@@ -244,6 +305,16 @@ fun AppBar(
                         .clickable { saveNote() }
                 )
             } else if (selectedNotes == 0) {
+                if (!isSearchActive) {
+                    Icon(
+                        imageVector = Icons.Filled.Search,
+                        contentDescription = "Search",
+                        modifier = Modifier
+                            .size(35.dp)
+                            .clickable { onSearchActiveChange(true) }
+                    )
+                    Spacer(Modifier.padding(end = 10.dp))
+                }
                 // Show Sign Out button on Home Screen when no notes are selected
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ExitToApp,
@@ -268,11 +339,16 @@ fun GetInput(
     keyboardOptions: KeyboardOptions,
     fontWeight: FontWeight,
     fontSize: Int,
-    textColor: Color = Color.Unspecified
+    textColor: Color = Color.Unspecified,
+    onFocus: () -> Unit = {}
 ) {
 
     TextField(
-        modifier = modifier,
+        modifier = modifier.onFocusChanged { focusState ->
+            if (focusState.isFocused) {
+                onFocus()
+            }
+        },
         value = value,
         onValueChange = onValueChange,
         textStyle = TextStyle(
@@ -443,6 +519,60 @@ fun DeletePopUp(
 
                 }
             }
+    }
+}
+
+@Composable
+fun LogoutDialog(
+    modifier: Modifier = Modifier,
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit
+){
+    Surface(modifier = Modifier
+        .fillMaxWidth()
+        .height(220.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = RoundedCornerShape(20.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(5.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+
+            ) {
+            Text(
+                text = "Sign Out",
+                fontWeight = FontWeight.Bold,
+                fontSize = 25.sp
+
+            )
+            Spacer(modifier = Modifier.padding(10.dp))
+            Text(
+                text = "Are you sure you want to sign out?",
+                fontSize = 20.sp
+            )
+            Spacer(modifier = Modifier.padding(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceAround
+            ) {
+                Button(onClick = { onCancel() }) {
+                    Text(
+                        text = "Cancel",
+                        fontSize = 20.sp
+                    )
+                }
+                Button(onClick = { onConfirm() }) {
+                    Text(
+                        text = "Sign Out",
+                        fontSize = 20.sp
+                    )
+                }
+
+            }
+        }
     }
 }
 

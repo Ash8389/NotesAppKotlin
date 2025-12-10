@@ -5,21 +5,35 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -40,6 +54,7 @@ import com.example.notes.widget.AppBar
 import com.example.notes.widget.BottomBar
 import com.example.notes.widget.ColorCards
 import com.example.notes.widget.DeletePopUp
+import com.example.notes.widget.LogoutDialog
 import com.example.notes.widget.share
 import dagger.hilt.android.AndroidEntryPoint
 import kotlin.math.max
@@ -53,7 +68,13 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             NotesTheme {
-                Surface(modifier = Modifier) {
+                val focusManager = LocalFocusManager.current
+                Surface(
+                    modifier = Modifier.clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) { focusManager.clearFocus() }
+                ) {
                     var title = rememberSaveable { mutableStateOf("") }
                     var description = rememberSaveable { mutableStateOf("") }
                     val notesViewModel: NotesViewModel by viewModels()
@@ -79,7 +100,8 @@ enum class ScreenName {
     HomeScreen,
     DetailScreen,
     InputScreen,
-    ResetPasswordScreen
+    ResetPasswordScreen,
+    LoadingScreen
 }
 
 fun pinned(note: List<NotesDataModel>) : Boolean{
@@ -91,14 +113,15 @@ fun pinned(note: List<NotesDataModel>) : Boolean{
 fun saveData(notesViewModel: NotesViewModel, title: String, description: String, note: NotesDataModel, colorIndex: Int) {
     if(title == "" && description == "")
         return;
+    val currentTime = System.currentTimeMillis()
     if(title == "" || description == "") {
         if(title == ""){
-            notesViewModel.addNotes(note.copy(title = description.substring(0, max(1, min(5, description.length))), description = description, date = note.date, colorIndex = colorIndex))
+            notesViewModel.addNotes(note.copy(title = description.substring(0, max(1, min(5, description.length))), description = description, date = currentTime, colorIndex = colorIndex))
         }else{
-            notesViewModel.addNotes(note.copy(title = title, description = description, date = note.date, colorIndex = colorIndex))
+            notesViewModel.addNotes(note.copy(title = title, description = description, date = currentTime, colorIndex = colorIndex))
         }
     }else {
-        notesViewModel.addNotes(note.copy(title = title, description = description, date = note.date, colorIndex = colorIndex))
+        notesViewModel.addNotes(note.copy(title = title, description = description, date = currentTime, colorIndex = colorIndex))
     }
 }
 
@@ -122,13 +145,17 @@ fun ChangeScreen(
 ) {
     val notesData = notesViewModel.notes.collectAsStateWithLifecycle().value
     val authState by authViewModel.authState.collectAsStateWithLifecycle()
+    val searchQuery by notesViewModel.searchQuery.collectAsStateWithLifecycle()
+    var isSearchActive = rememberSaveable { mutableStateOf(false) }
 
     var selectedNote = rememberSaveable { mutableStateOf<List<NotesDataModel>>(emptyList()) }
     var showHomeScreenBottomBar = rememberSaveable { mutableStateOf(false) }
+    var showLogoutDialog = rememberSaveable { mutableStateOf(false) }
     var showToaster = rememberSaveable { mutableStateOf(false) }
     var showColorOptions = rememberSaveable { mutableStateOf(false) }
     var colorIndex = rememberSaveable { mutableStateOf(0) }
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
     val activity = context as? ComponentActivity
     val intent = activity?.intent
     val data = intent?.data
@@ -151,13 +178,41 @@ fun ChangeScreen(
         showHomeScreenBottomBar.value = false
     }
 
+    BackHandler(enabled = selectedNote.value.isNotEmpty()) {
+        selectedNote.value = emptyList()
+    }
+
+    LaunchedEffect(authState) {
+        if (authState is AuthState.Unauthenticated) {
+            navController.navigate(ScreenName.LoginScreen.name) {
+                popUpTo(0)
+            }
+        }
+    }
+
     // Determine start destination based on auth state
-    val startDestination = if (showResetPassword.value) {
-        ScreenName.ResetPasswordScreen.name
-    } else if (authState is AuthState.Authenticated) {
-        ScreenName.HomeScreen.name
-    } else {
-        ScreenName.LoginScreen.name
+    val startDestination = ScreenName.LoadingScreen.name
+
+    LaunchedEffect(authState, showResetPassword.value) {
+        if (showResetPassword.value) {
+            navController.navigate(ScreenName.ResetPasswordScreen.name) {
+                popUpTo(ScreenName.LoadingScreen.name) { inclusive = true }
+            }
+        } else if (authState is AuthState.Authenticated) {
+            if (navController.currentDestination?.route != ScreenName.HomeScreen.name) {
+                navController.navigate(ScreenName.HomeScreen.name) {
+                    popUpTo(ScreenName.LoadingScreen.name) { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+        } else if (authState is AuthState.Unauthenticated) {
+            if (navController.currentDestination?.route != ScreenName.LoginScreen.name) {
+                navController.navigate(ScreenName.LoginScreen.name) {
+                    popUpTo(ScreenName.LoadingScreen.name) { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+        }
     }
 
 // ... inside ChangeScreen ...
@@ -193,10 +248,13 @@ fun ChangeScreen(
                         }
                     },
                     saveNote = {
-                        val currentNote =
+                        val currentNote = if (currentRoute == ScreenName.InputScreen.name) {
+                            NotesDataModel()
+                        } else {
                             navController.previousBackStackEntry?.savedStateHandle?.get<NotesDataModel>(
                                 "note"
                             ) ?: NotesDataModel()
+                        }
                         saveData(
                             notesViewModel = notesViewModel,
                             title = title.value,
@@ -210,13 +268,20 @@ fun ChangeScreen(
                     },
                     showColorToggle = {
                         showColorOptions.value = !showColorOptions.value
+                        if (showColorOptions.value) {
+                            focusManager.clearFocus()
+                        }
                     },
                     onSignOut = {
-                        authViewModel.logout()
-                        navController.navigate(ScreenName.LoginScreen.name) {
-                            popUpTo(0) // Clear back stack
-                        }
-                    }
+                        isSearchActive.value = false
+                        notesViewModel.onSearchQueryChange("")
+                        focusManager.clearFocus()
+                        showLogoutDialog.value = true
+                    },
+                    searchQuery = searchQuery,
+                    onSearchQueryChange = notesViewModel::onSearchQueryChange,
+                    isSearchActive = isSearchActive.value,
+                    onSearchActiveChange = { isSearchActive.value = it }
                 )
             }
         },
@@ -249,6 +314,8 @@ fun ChangeScreen(
                             }
                         )
                     }
+
+
                     if (showColorOptions.value)
                         ColorCards(onColorSelected = { selectedColorIndex ->
                             if (selectedNote.value.isNotEmpty()) {
@@ -279,11 +346,33 @@ fun ChangeScreen(
                             }
                         )
                 }
+                if (showLogoutDialog.value) {
+                    LogoutDialog(
+                        onConfirm = {
+                            showLogoutDialog.value = false
+                            authViewModel.logout()
+                        },
+                        onCancel = {
+                            showLogoutDialog.value = false
+                        }
+                    )
+                }
             }
         }
     ) { innerPadding ->
         NavHost(navController = navController, startDestination = startDestination) {
-            composable(route = ScreenName.LoginScreen.name) {
+            composable(route = ScreenName.LoadingScreen.name) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            }
+            composable(
+                route = ScreenName.LoginScreen.name,
+                enterTransition = { slideInHorizontally { it } + fadeIn() },
+                exitTransition = { slideOutHorizontally { -it } + fadeOut() },
+                popEnterTransition = { slideInHorizontally { -it } + fadeIn() },
+                popExitTransition = { slideOutHorizontally { it } + fadeOut() }
+            ) {
                 LoginScreen(
                     authViewModel = authViewModel,
                     onLoginSuccess = {
@@ -296,7 +385,13 @@ fun ChangeScreen(
                     }
                 )
             }
-            composable(route = ScreenName.SignupScreen.name) {
+            composable(
+                route = ScreenName.SignupScreen.name,
+                enterTransition = { slideInHorizontally { it } + fadeIn() },
+                exitTransition = { slideOutHorizontally { -it } + fadeOut() },
+                popEnterTransition = { slideInHorizontally { -it } + fadeIn() },
+                popExitTransition = { slideOutHorizontally { it } + fadeOut() }
+            ) {
                 SignupScreen(
                     authViewModel = authViewModel,
                     onSignupSuccess = {
@@ -311,7 +406,13 @@ fun ChangeScreen(
                     }
                 )
             }
-            composable(route = ScreenName.ResetPasswordScreen.name) {
+            composable(
+                route = ScreenName.ResetPasswordScreen.name,
+                enterTransition = { slideInHorizontally { it } + fadeIn() },
+                exitTransition = { slideOutHorizontally { -it } + fadeOut() },
+                popEnterTransition = { slideInHorizontally { -it } + fadeIn() },
+                popExitTransition = { slideOutHorizontally { it } + fadeOut() }
+            ) {
                 ResetPasswordScreen(
                     authViewModel = authViewModel,
                     onPasswordResetSuccess = {
@@ -321,31 +422,58 @@ fun ChangeScreen(
                     }
                 )
             }
-            composable(route = ScreenName.HomeScreen.name) {
-                HomeScreen(
-                    modifier = Modifier.padding(innerPadding),
-                    listOfNotes = notesData,
-                    totalSelected = selectedNote.value.size,
-                    goToDetailScreen = {
-                        navController.currentBackStackEntry?.savedStateHandle?.set("note", it)
-                        navController.navigate(route = ScreenName.DetailScreen.name)
-                        selectedNote.value = emptyList()
-                    },
-                    goToInputScreen = {
-                        navController.navigate(route = ScreenName.InputScreen.name)
-                    },
-                    cardSelected = {
-                        val isContain = selectedNote.value.contains(it)
-                        if (isContain)
-                            selectedNote.value -= it;
-                        else
-                            selectedNote.value += it;
-                    },
-                )
+            composable(
+                route = ScreenName.HomeScreen.name,
+                enterTransition = { slideInHorizontally { it } + fadeIn() },
+                exitTransition = { slideOutHorizontally { -it } + fadeOut() },
+                popEnterTransition = { slideInHorizontally { -it } + fadeIn() },
+                popExitTransition = { slideOutHorizontally { it } + fadeOut() }
+            ) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    HomeScreen(
+                        modifier = Modifier.padding(innerPadding),
+                        listOfNotes = notesData,
+                        totalSelected = selectedNote.value.size,
+                        goToDetailScreen = {
+                            navController.currentBackStackEntry?.savedStateHandle?.set("note", it)
+                            navController.navigate(route = ScreenName.DetailScreen.name)
+                            selectedNote.value = emptyList()
+                        },
+                        goToInputScreen = {
+                            title.value = ""
+                            description.value = ""
+                            navController.navigate(route = ScreenName.InputScreen.name)
+                        },
+                        cardSelected = {
+                            val isContain = selectedNote.value.contains(it)
+                            if (isContain)
+                                selectedNote.value -= it;
+                            else
+                                selectedNote.value += it;
+                        },
+                    )
+                    if (isSearchActive.value && searchQuery.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(innerPadding)
+                                .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.5f))
+                                .clickable(enabled = true, onClick = { isSearchActive.value = false }) // Consume clicks and close search
+                        )
+                    }
+                }
             }
-            composable(route = ScreenName.DetailScreen.name) {
+            composable(
+                route = ScreenName.DetailScreen.name,
+                enterTransition = { slideInHorizontally { it } + fadeIn() },
+                exitTransition = { slideOutHorizontally { -it } + fadeOut() },
+                popEnterTransition = { slideInHorizontally { -it } + fadeIn() },
+                popExitTransition = { slideOutHorizontally { it } + fadeOut() }
+            ) {
                 val currentNote =
-                    navController.previousBackStackEntry?.savedStateHandle?.get<NotesDataModel>("note")
+                    navController.previousBackStackEntry?.savedStateHandle?.get<NotesDataModel>(
+                        "note"
+                    )
                 if (currentNote != null) {
                     LaunchedEffect(Unit) {
                         if (title.value == "" && description.value == "") {
@@ -370,7 +498,7 @@ fun ChangeScreen(
                                 note = currentNote,
                                 colorIndex = colorIndex.value
                             )
-//                            newNote -> notesViewModel.addNotes(newNote)
+                            //                            newNote -> notesViewModel.addNotes(newNote)
                             navController.previousBackStackEntry?.savedStateHandle?.remove<NotesDataModel>(
                                 "note"
                             )
@@ -378,11 +506,18 @@ fun ChangeScreen(
                             description.value = ""
                             showColorOptions.value = false
                             navController.popBackStack()
-                        }
+                        },
+                        onNoteContentFocus = { showColorOptions.value = false }
                     )
                 }
             }
-            composable(route = ScreenName.InputScreen.name) {
+            composable(
+                route = ScreenName.InputScreen.name,
+                enterTransition = { slideInHorizontally { it } + fadeIn() },
+                exitTransition = { slideOutHorizontally { -it } + fadeOut() },
+                popEnterTransition = { slideInHorizontally { -it } + fadeIn() },
+                popExitTransition = { slideOutHorizontally { it } + fadeOut() }
+            ) {
                 val newNote = NotesDataModel()
                 LaunchedEffect(Unit) {
                     if (title.value == "" && description.value == "") {
@@ -412,6 +547,7 @@ fun ChangeScreen(
                         showColorOptions.value = false
                         navController.popBackStack()
                     },
+                    onNoteContentFocus = { showColorOptions.value = false }
                 )
 
             }

@@ -76,13 +76,21 @@ fun SignupScreen(
         
         Spacer(modifier = Modifier.height(32.dp))
 
+        val isEmailValid = android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()
+        
         OutlinedTextField(
             value = email,
             onValueChange = { email = it },
             label = { Text("Email") },
             modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-            singleLine = true
+            singleLine = true,
+            isError = email.isNotEmpty() && !isEmailValid,
+            supportingText = {
+                if (email.isNotEmpty() && !isEmailValid) {
+                    Text("Invalid email format", color = MaterialTheme.colorScheme.error)
+                }
+            }
         )
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -116,7 +124,7 @@ fun SignupScreen(
             Button(
                 onClick = { authViewModel.signup(email, password) },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = email.isNotBlank() && password.isNotBlank()
+                enabled = isEmailValid && password.isNotBlank()
             ) {
                 Text("Sign Up")
             }
