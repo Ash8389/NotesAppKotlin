@@ -14,7 +14,8 @@ fun NotesDetailScreen(
     data: NotesDataModel,
     colorIndex: Int = 0,
     saveData: () -> Unit,
-    onNoteContentFocus: () -> Unit = {}
+    onNoteContentFocus: () -> Unit = {},
+    reminder: Long? = null
 ) {
 
     InputScreen(
@@ -26,7 +27,8 @@ fun NotesDetailScreen(
         currNote = data,
         colorIndex = colorIndex,
         saveData = { saveData() },
-        onNoteContentFocus = onNoteContentFocus
+        onNoteContentFocus = onNoteContentFocus,
+        reminder = reminder
     )
 
 }

@@ -37,6 +37,10 @@ data class NotesDataModel(
     @SerialName("note_entry_date")
     val date: Long = Instant.now().toEpochMilli(),
 
+    @ColumnInfo(name = "note_reminder")
+    @SerialName("note_reminder")
+    val reminder: Long? = null,
+
     @ColumnInfo(name = "note_is_pined")
     @SerialName("note_is_pined")
     val isPinned: Boolean = false,

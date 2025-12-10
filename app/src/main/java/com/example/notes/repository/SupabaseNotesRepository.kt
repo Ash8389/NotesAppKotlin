@@ -26,6 +26,7 @@ class SupabaseNotesRepository @Inject constructor() {
                 set("note_entry_date", note.date)
                 set("note_is_pined", note.isPinned)
                 set("note_color", note.colorIndex)
+                set("note_reminder", note.reminder)
             }
         ) {
             filter {

@@ -10,7 +10,7 @@ import com.example.notes.converter.SyncStateConverter
 
 @Database(
     entities = [NotesDataModel::class],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 @TypeConverters(

@@ -29,6 +29,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Done
@@ -210,6 +211,7 @@ fun AppBar(
     goBack : () -> Unit,
     saveNote: () -> Unit,
     showColorToggle: () -> Unit,
+    onReminderClick: () -> Unit,
     onSignOut: () -> Unit,
     navController: NavHostController,
     searchQuery: String = "",
@@ -295,6 +297,14 @@ fun AppBar(
                     modifier = Modifier
                         .size(35.dp)
                         .clickable { showColorToggle() }
+                )
+                Spacer(Modifier.padding(end=20.dp))
+                Icon(
+                    imageVector = Icons.Filled.Alarm,
+                    contentDescription = "Reminder",
+                    modifier = Modifier
+                        .size(35.dp)
+                        .clickable { onReminderClick() }
                 )
                 Spacer(Modifier.padding(end=20.dp))
                 Icon(

@@ -35,9 +35,15 @@ fun InputScreen(
     currNote: NotesDataModel,
     colorIndex: Int = 0,
     saveData : () -> Unit,
-    onNoteContentFocus: () -> Unit = {}
+    onNoteContentFocus: () -> Unit = {},
+    reminder: Long? = null
 ) {
     val date : String = SimpleDateFormat("dd/MM/YYYY HH:mm").format(currNote?.date)
+    val reminderText = if (reminder != null) {
+        "  |  Reminder: ${SimpleDateFormat("dd/MM/YYYY HH:mm").format(Date(reminder))}"
+    } else {
+        ""
+    }
     val colorOption = com.example.notes.widget.ColorOption.values().getOrElse(colorIndex) { com.example.notes.widget.ColorOption.Default }
     val isDefault = colorIndex == 0
     val backgroundColor = if (isDefault) androidx.compose.material3.MaterialTheme.colorScheme.background else colorOption.darkColor
@@ -64,7 +70,7 @@ fun InputScreen(
         )
 
         Text(
-            text = "$date  |  ${description.length} characters",
+            text = "$date$reminderText  |  ${description.length} characters",
             fontWeight = FontWeight.W400,
             fontSize = 13.sp,
 

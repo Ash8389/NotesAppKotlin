@@ -60,11 +60,22 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlin.math.max
 import kotlin.math.min
 import androidx.navigation.compose.currentBackStackEntryAsState
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+import android.os.Build
+import androidx.activity.result.contract.ActivityResultContracts
+import com.example.notes.util.NotificationScheduler
+import java.util.Calendar
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        createNotificationChannel()
+        requestNotificationPermission()
         enableEdgeToEdge()
         setContent {
             NotesTheme {
@@ -92,6 +103,37 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val name = "Note Reminders"
+            val descriptionText = "Channel for Note Reminders"
+            val importance = NotificationManager.IMPORTANCE_HIGH
+            val channel = NotificationChannel("reminder_channel", name, importance).apply {
+                description = descriptionText
+            }
+            val notificationManager: NotificationManager =
+                getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            notificationManager.createNotificationChannel(channel)
+        }
+    }
+
+    private val requestPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { isGranted: Boolean ->
+        if (isGranted) {
+            // Permission granted
+        } else {
+            // Permission denied, handle accordingly
+        }
+    }
+
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            requestPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
 }
 
 enum class ScreenName {
@@ -110,24 +152,55 @@ fun pinned(note: List<NotesDataModel>) : Boolean{
     return false
 }
 
-fun saveData(notesViewModel: NotesViewModel, title: String, description: String, note: NotesDataModel, colorIndex: Int) {
+fun saveData(context: Context, notesViewModel: NotesViewModel, title: String, description: String, note: NotesDataModel, colorIndex: Int, reminder: Long?) {
     if(title == "" && description == "")
         return;
     val currentTime = System.currentTimeMillis()
-    if(title == "" || description == "") {
+    val noteToSave = if(title == "" || description == "") {
         if(title == ""){
-            notesViewModel.addNotes(note.copy(title = description.substring(0, max(1, min(5, description.length))), description = description, date = currentTime, colorIndex = colorIndex))
+            note.copy(title = description.substring(0, max(1, min(5, description.length))), description = description, date = currentTime, colorIndex = colorIndex, reminder = reminder)
         }else{
-            notesViewModel.addNotes(note.copy(title = title, description = description, date = currentTime, colorIndex = colorIndex))
+            note.copy(title = title, description = description, date = currentTime, colorIndex = colorIndex, reminder = reminder)
         }
     }else {
-        notesViewModel.addNotes(note.copy(title = title, description = description, date = currentTime, colorIndex = colorIndex))
+        note.copy(title = title, description = description, date = currentTime, colorIndex = colorIndex, reminder = reminder)
     }
+    notesViewModel.addNotes(noteToSave)
+    NotificationScheduler.scheduleNotification(context, noteToSave)
 }
 
 @Composable
 fun Toaster(message: String){
     Toast.makeText( LocalContext.current, message , Toast.LENGTH_SHORT).show()
+}
+
+fun showDateTimePicker(context: android.content.Context, onDateSelected: (Long) -> Unit) {
+    val calendar = Calendar.getInstance()
+    DatePickerDialog(
+        context,
+        { _, year, month, dayOfMonth ->
+            calendar.set(Calendar.YEAR, year)
+            calendar.set(Calendar.MONTH, month)
+            calendar.set(Calendar.DAY_OF_MONTH, dayOfMonth)
+
+            TimePickerDialog(
+                context,
+                { _, hourOfDay, minute ->
+                    calendar.set(Calendar.HOUR_OF_DAY, hourOfDay)
+                    calendar.set(Calendar.MINUTE, minute)
+                    calendar.set(Calendar.SECOND, 0)
+                    calendar.set(Calendar.MILLISECOND, 0)
+                    onDateSelected(calendar.timeInMillis)
+                },
+                calendar.get(Calendar.HOUR_OF_DAY),
+                calendar.get(Calendar.MINUTE),
+                false
+            ).show()
+        },
+        calendar.get(Calendar.YEAR),
+        calendar.get(Calendar.MONTH),
+        calendar.get(Calendar.DAY_OF_MONTH)
+    ).show()
 }
 
 
@@ -154,6 +227,7 @@ fun ChangeScreen(
     var showToaster = rememberSaveable { mutableStateOf(false) }
     var showColorOptions = rememberSaveable { mutableStateOf(false) }
     var colorIndex = rememberSaveable { mutableStateOf(0) }
+    var reminder = rememberSaveable { mutableStateOf<Long?>(null) }
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val activity = context as? ComponentActivity
@@ -242,6 +316,7 @@ fun ChangeScreen(
                         if (navController.previousBackStackEntry != null) {
                             title.value = ""
                             description.value = ""
+                            reminder.value = null
                             navController.popBackStack()
                         } else {
                             selectedNote.value = emptyList()
@@ -256,14 +331,17 @@ fun ChangeScreen(
                             ) ?: NotesDataModel()
                         }
                         saveData(
+                            context = context,
                             notesViewModel = notesViewModel,
                             title = title.value,
                             description = description.value,
                             note = currentNote,
-                            colorIndex = colorIndex.value
+                            colorIndex = colorIndex.value,
+                            reminder = reminder.value
                         )
                         title.value = ""
                         description.value = ""
+                        reminder.value = null
                         navController.popBackStack()
                     },
                     showColorToggle = {
@@ -281,7 +359,12 @@ fun ChangeScreen(
                     searchQuery = searchQuery,
                     onSearchQueryChange = notesViewModel::onSearchQueryChange,
                     isSearchActive = isSearchActive.value,
-                    onSearchActiveChange = { isSearchActive.value = it }
+                    onSearchActiveChange = { isSearchActive.value = it },
+                    onReminderClick = {
+                        showDateTimePicker(context) { selectedTime ->
+                            reminder.value = selectedTime
+                        }
+                    }
                 )
             }
         },
@@ -442,6 +525,7 @@ fun ChangeScreen(
                         goToInputScreen = {
                             title.value = ""
                             description.value = ""
+                            reminder.value = null
                             navController.navigate(route = ScreenName.InputScreen.name)
                         },
                         cardSelected = {
@@ -480,6 +564,7 @@ fun ChangeScreen(
                             title.value = currentNote.title
                             description.value = currentNote.description
                             colorIndex.value = currentNote.colorIndex
+                            reminder.value = currentNote.reminder
                         }
                     }
                     NotesDetailScreen(
@@ -491,23 +576,28 @@ fun ChangeScreen(
                         data = currentNote,
                         colorIndex = colorIndex.value,
                         saveData = {
-                            saveData(
-                                notesViewModel = notesViewModel,
-                                title = title.value,
-                                description = description.value,
-                                note = currentNote,
-                                colorIndex = colorIndex.value
-                            )
+
+                        saveData(
+                            context = context,
+                            notesViewModel = notesViewModel,
+                            title = title.value,
+                            description = description.value,
+                            note = currentNote,
+                            colorIndex = colorIndex.value,
+                            reminder = reminder.value
+                        )
                             //                            newNote -> notesViewModel.addNotes(newNote)
                             navController.previousBackStackEntry?.savedStateHandle?.remove<NotesDataModel>(
                                 "note"
                             )
                             title.value = ""
                             description.value = ""
+                            reminder.value = null
                             showColorOptions.value = false
                             navController.popBackStack()
                         },
-                        onNoteContentFocus = { showColorOptions.value = false }
+                        onNoteContentFocus = { showColorOptions.value = false },
+                        reminder = reminder.value
                     )
                 }
             }
@@ -524,6 +614,7 @@ fun ChangeScreen(
                         title.value = newNote.title
                         description.value = newNote.description
                         colorIndex.value = newNote.colorIndex
+                        reminder.value = newNote.reminder
                     }
                 }
                 InputScreen(
@@ -536,18 +627,22 @@ fun ChangeScreen(
                     colorIndex = colorIndex.value,
                     saveData = {
                         saveData(
+                            context = context,
                             notesViewModel = notesViewModel,
                             title = title.value,
                             description = description.value,
                             note = newNote,
-                            colorIndex = colorIndex.value
+                            colorIndex = colorIndex.value,
+                            reminder = reminder.value
                         )
                         title.value = ""
                         description.value = ""
+                        reminder.value = null
                         showColorOptions.value = false
                         navController.popBackStack()
                     },
-                    onNoteContentFocus = { showColorOptions.value = false }
+                    onNoteContentFocus = { showColorOptions.value = false },
+                    reminder = reminder.value
                 )
 
             }
