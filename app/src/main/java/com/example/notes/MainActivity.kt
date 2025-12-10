@@ -246,6 +246,18 @@ fun ChangeScreen(
                 authViewModel.handlePasswordResetLink(fragment)
             }
         }
+
+        // Handle Reminder Notification Click
+        val noteId = intent?.getStringExtra("noteId")
+        if (noteId != null) {
+            val note = notesViewModel.getNoteById(noteId)
+            if (note != null) {
+                navController.currentBackStackEntry?.savedStateHandle?.set("note", note)
+                navController.navigate(ScreenName.DetailScreen.name)
+                // Clear the extra to prevent reopening on config change
+                intent.removeExtra("noteId")
+            }
+        }
     }
 
     if (selectedNote.value.isEmpty()) {

@@ -26,4 +26,5 @@ class NoteRepository @Inject constructor(private val notesDatabaseDao: NotesData
 
     suspend fun getPendingNotes(): List<NotesDataModel> = notesDatabaseDao.getPendingNotes()
 
+    suspend fun getNoteById(id: String): NotesDataModel = notesDatabaseDao.getNoteById(id)
 }

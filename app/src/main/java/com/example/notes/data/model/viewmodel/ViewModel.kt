@@ -185,4 +185,12 @@ class NotesViewModel @Inject constructor(
             updateNotes(updated)
         }
     }
+
+    suspend fun getNoteById(noteId: String): NotesDataModel? {
+        return try {
+            repository.getNoteById(noteId)
+        } catch (e: Exception) {
+            null
+        }
+    }
 }
