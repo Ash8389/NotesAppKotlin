@@ -34,6 +34,9 @@ class NotesViewModel @Inject constructor(
     private val _notes = MutableStateFlow<List<NotesDataModel>>(emptyList())
     val notes: StateFlow<List<NotesDataModel>> = _notes.asStateFlow()
 
+    private val _isRefreshing = MutableStateFlow(false)
+    val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
+
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
@@ -116,7 +119,8 @@ class NotesViewModel @Inject constructor(
     }
 
     // Sync all notes (remote -> local)
-    private fun syncNotes() = viewModelScope.launch(Dispatchers.IO) {
+    // Sync all notes (remote -> local)
+    private suspend fun syncNotesSuspend() {
         try {
             val remoteNotes = supabaseRepo.fetchNotesFromSupabase()
             val localNotes = repository.getAllNotes().first()
@@ -130,9 +134,27 @@ class NotesViewModel @Inject constructor(
                     repository.addNote(remoteNote.copy(syncState = SyncState.SYNCED))
                 }
             }
+
+            // identify and delete local notes that are not in remote
+            val remoteNoteIds = remoteNotes.map { it.id }.toSet()
+            localNotes.forEach { localNote ->
+                 if (localNote.id !in remoteNoteIds && localNote.syncState == SyncState.SYNCED) {
+                     repository.deleteNote(localNote)
+                 }
+            }
         } catch (e: Exception) {
             e.printStackTrace()
         }
+    }
+
+    private fun syncNotes() = viewModelScope.launch(Dispatchers.IO) {
+        syncNotesSuspend()
+    }
+
+    fun refreshNotes() = viewModelScope.launch(Dispatchers.IO) {
+        _isRefreshing.value = true
+        syncNotesSuspend()
+        _isRefreshing.value = false
     }
 
 

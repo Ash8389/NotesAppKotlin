@@ -529,10 +529,13 @@ fun ChangeScreen(
                 popExitTransition = { slideOutHorizontally { it } + fadeOut() }
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
+                    val isRefreshing by notesViewModel.isRefreshing.collectAsStateWithLifecycle()
                     HomeScreen(
                         modifier = Modifier.padding(innerPadding),
                         listOfNotes = notesData,
                         totalSelected = selectedNote.value.size,
+                        isRefreshing = isRefreshing,
+                        onRefresh = notesViewModel::refreshNotes,
                         goToDetailScreen = {
                             navController.currentBackStackEntry?.savedStateHandle?.set("note", it)
                             navController.navigate(route = ScreenName.DetailScreen.name)

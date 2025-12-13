@@ -37,6 +37,9 @@ import androidx.compose.ui.unit.dp
 import com.example.notes.data.model.NotesDataModel
 import com.example.notes.widget.BottomBar
 import com.example.notes.widget.NoteCard
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.material3.ExperimentalMaterial3Api
 import java.text.SimpleDateFormat
 import java.time.Instant
 import java.util.Date
@@ -47,6 +50,8 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
     listOfNotes: List<NotesDataModel>,
     totalSelected: Int,
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit,
     goToDetailScreen: (NotesDataModel) -> Unit,
     goToInputScreen: () -> Unit,
     cardSelected: (NotesDataModel) -> Unit
@@ -54,6 +59,8 @@ fun HomeScreen(
         NotesList(
             modifier = modifier,
             listOfNotes = listOfNotes,
+            isRefreshing = isRefreshing,
+            onRefresh = onRefresh,
             goToDetailScreen = goToDetailScreen,
             goToInputScreen = { goToInputScreen() },
             cardSelected = cardSelected,
@@ -62,60 +69,68 @@ fun HomeScreen(
 }
 
 //@Preview
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @SuppressLint("SimpleDateFormat")
 @Composable
 fun NotesList(
     modifier: Modifier = Modifier,
     listOfNotes: List<NotesDataModel>,
     totalSelected : Int,
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit,
     goToDetailScreen : (NotesDataModel) -> Unit = {},
     goToInputScreen : () -> Unit = {},
     cardSelected : (NotesDataModel) -> Unit,
 ) {
-    Box(modifier = modifier.fillMaxSize()) {
-        LazyVerticalStaggeredGrid(
-            modifier = Modifier,
-            columns = StaggeredGridCells.Fixed(2),
-            content = {
-                items(listOfNotes, key = { it.id }) { item->
-                    val date = SimpleDateFormat("dd/MM/yyyy hh:mm").format(item.date)
-                    NoteCard(
-                        modifier = Modifier.animateItem(),
-                        title = item.title,
-                        description = item.description,
-                        date = date,
-                        totalSelected = totalSelected,
-                        isPinned = item.isPinned,
-                        colorIndex = item.colorIndex,
-                        goToDetailScreen = { goToDetailScreen(item) },
-                        cardSelected = { cardSelected(item) },
-                    )
+    val state = rememberPullToRefreshState()
+    PullToRefreshBox(
+        state = state,
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh,
+        modifier = modifier.fillMaxSize()
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            LazyVerticalStaggeredGrid(
+                modifier = Modifier,
+                columns = StaggeredGridCells.Fixed(2),
+                content = {
+                    items(listOfNotes, key = { it.id }) { item->
+                        val date = SimpleDateFormat("dd/MM/yyyy hh:mm").format(item.date)
+                        NoteCard(
+                            modifier = Modifier.animateItem(),
+                            title = item.title,
+                            description = item.description,
+                            date = date,
+                            totalSelected = totalSelected,
+                            isPinned = item.isPinned,
+                            colorIndex = item.colorIndex,
+                            goToDetailScreen = { goToDetailScreen(item) },
+                            cardSelected = { cardSelected(item) },
+                        )
+                    }
                 }
-            }
-        )
-        if(totalSelected<=0)
-        Card(
-            modifier = Modifier
-                .size(50.dp)
-                .align(alignment = Alignment.BottomEnd)
-                .offset(x = (-20).dp, y = (-33).dp)
-                .clickable { goToInputScreen() },
-            elevation = CardDefaults.cardElevation(
-                defaultElevation = 10.dp,
-                pressedElevation = 10.dp,
-                hoveredElevation = 10.dp,
-            ),
-            colors = CardDefaults.cardColors(containerColor = Color.Gray)
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Add,
-                contentDescription = "add notes",
-                tint = Color.Black,
-                modifier = Modifier.fillMaxSize()
             )
+            if(totalSelected<=0)
+            Card(
+                modifier = Modifier
+                    .size(50.dp)
+                    .align(alignment = Alignment.BottomEnd)
+                    .offset(x = (-20).dp, y = (-33).dp)
+                    .clickable { goToInputScreen() },
+                elevation = CardDefaults.cardElevation(
+                    defaultElevation = 10.dp,
+                    pressedElevation = 10.dp,
+                    hoveredElevation = 10.dp,
+                ),
+                colors = CardDefaults.cardColors(containerColor = Color.Gray)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Add,
+                    contentDescription = "add notes",
+                    tint = Color.Black,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
         }
-
     }
-
 }

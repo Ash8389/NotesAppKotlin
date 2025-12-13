@@ -22,6 +22,7 @@ object SupabaseClientHolder {
         serializer = io.github.jan.supabase.serializer.KotlinXSerializer(kotlinx.serialization.json.Json {
             ignoreUnknownKeys = true
             coerceInputValues = true
+            encodeDefaults = true
         })
     }
     install(Storage)
