@@ -285,7 +285,10 @@ fun ChangeScreen(
                 popUpTo(ScreenName.LoadingScreen.name) { inclusive = true }
             }
         } else if (authState is AuthState.Authenticated) {
-            if (navController.currentDestination?.route != ScreenName.HomeScreen.name) {
+            val currentRoute = navController.currentDestination?.route
+            if (currentRoute == ScreenName.LoginScreen.name || 
+                currentRoute == ScreenName.SignupScreen.name || 
+                currentRoute == ScreenName.LoadingScreen.name) {
                 navController.navigate(ScreenName.HomeScreen.name) {
                     popUpTo(ScreenName.LoadingScreen.name) { inclusive = true }
                     launchSingleTop = true
@@ -325,9 +328,14 @@ fun ChangeScreen(
                 currentRoute != ScreenName.ResetPasswordScreen.name &&
                 currentRoute != null
             ) {
+                val colorOption = com.example.notes.widget.ColorOption.values().getOrElse(colorIndex.value) { com.example.notes.widget.ColorOption.Default }
+                val isDefault = colorIndex.value == 0
+                val barColor = if (isDefault) androidx.compose.material3.MaterialTheme.colorScheme.surface else colorOption.darkColor
+
                 AppBar(
                     navController = navController,
                     selectedNotes = selectedNote.value.size,
+                    containerColor = barColor,
                     goBack = {
                         if (navController.previousBackStackEntry != null) {
                             title.value = ""
@@ -415,8 +423,14 @@ fun ChangeScreen(
                     }
 
 
-                    if (showColorOptions.value)
-                        ColorCards(onColorSelected = { selectedColorIndex ->
+                    if (showColorOptions.value) {
+                       val colorOption = com.example.notes.widget.ColorOption.values().getOrElse(colorIndex.value) { com.example.notes.widget.ColorOption.Default }
+                       val isDefault = colorIndex.value == 0
+                       val barColor = if (isDefault) androidx.compose.material3.MaterialTheme.colorScheme.surface else colorOption.darkColor
+
+                        ColorCards(
+                            containerColor = barColor,
+                            onColorSelected = { selectedColorIndex ->
                             if (selectedNote.value.isNotEmpty()) {
                                 // Update multiple notes
                                 notesViewModel.updateNotesColor(
@@ -430,6 +444,7 @@ fun ChangeScreen(
                                 colorIndex.value = selectedColorIndex
                             }
                         })
+                    }
                     else if (!showHomeScreenBottomBar.value && selectedNote.value.isNotEmpty())
                         BottomBar(
                             pinned = pinned,
@@ -442,7 +457,8 @@ fun ChangeScreen(
                             pin = {
                                 notesViewModel.pinNotes(selectedNote.value, pinned)
                                 selectedNote.value = emptyList()
-                            }
+                            },
+                            containerColor = if (colorIndex.value != 0 && selectedNote.value.isEmpty()) com.example.notes.widget.ColorOption.values().getOrElse(colorIndex.value) { com.example.notes.widget.ColorOption.Default }.darkColor else androidx.compose.material3.MaterialTheme.colorScheme.surface
                         )
                 }
                 if (showLogoutDialog.value) {
@@ -578,6 +594,13 @@ fun ChangeScreen(
                         "note"
                     )
                 if (currentNote != null) {
+                    BackHandler {
+                        title.value = ""
+                        description.value = ""
+                        reminder.value = null
+                        showColorOptions.value = false
+                        navController.popBackStack()
+                    }
                     LaunchedEffect(Unit) {
                         if (title.value == "" && description.value == "") {
                             title.value = currentNote.title
@@ -628,6 +651,13 @@ fun ChangeScreen(
                 popExitTransition = { slideOutHorizontally { it } + fadeOut() }
             ) {
                 val newNote = NotesDataModel()
+                BackHandler {
+                    title.value = ""
+                    description.value = ""
+                    reminder.value = null
+                    showColorOptions.value = false
+                    navController.popBackStack()
+                }
                 LaunchedEffect(Unit) {
                     if (title.value == "" && description.value == "") {
                         title.value = newNote.title

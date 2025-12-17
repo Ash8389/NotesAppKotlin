@@ -12,7 +12,7 @@ fun NotesDetailScreen(
     onTitleChange: (String) -> Unit,
     onDesChange: (String) -> Unit,
     data: NotesDataModel,
-    colorIndex: Int = 0,
+    colorIndex: Int = 1,
     saveData: () -> Unit,
     onNoteContentFocus: () -> Unit = {},
     reminder: Long? = null

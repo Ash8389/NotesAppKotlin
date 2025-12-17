@@ -60,7 +60,7 @@ fun LoginScreen(
                 authViewModel.resetState()
             }
             is AuthState.Error -> {
-                Toast.makeText(context, (authState as AuthState.Error).message, Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Invalid email or password", Toast.LENGTH_SHORT).show()
                 authViewModel.resetState()
             }
             else -> {}

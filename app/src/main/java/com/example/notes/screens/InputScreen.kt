@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.foundation.layout.size
+
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
@@ -24,6 +27,7 @@ import com.example.notes.widget.GetInput
 import java.util.Date
 import java.text.SimpleDateFormat
 import java.time.Instant
+import java.util.Objects.toString
 
 @Composable
 fun InputScreen(
@@ -39,11 +43,7 @@ fun InputScreen(
     reminder: Long? = null
 ) {
     val date : String = SimpleDateFormat("dd/MM/YYYY HH:mm").format(currNote?.date)
-    val reminderText = if (reminder != null) {
-        "  |  Reminder: ${SimpleDateFormat("dd/MM/YYYY HH:mm").format(Date(reminder))}"
-    } else {
-        ""
-    }
+
     val colorOption = com.example.notes.widget.ColorOption.values().getOrElse(colorIndex) { com.example.notes.widget.ColorOption.Default }
     val isDefault = colorIndex == 0
     val backgroundColor = if (isDefault) androidx.compose.material3.MaterialTheme.colorScheme.background else colorOption.darkColor
@@ -69,14 +69,39 @@ fun InputScreen(
             onFocus = onNoteContentFocus
         )
 
-        Text(
-            text = "$date$reminderText  |  ${description.length} characters",
-            fontWeight = FontWeight.W400,
-            fontSize = 13.sp,
-
+        androidx.compose.foundation.layout.Row(
             modifier = Modifier.padding(start = 15.dp, bottom = 5.dp, top = 0.dp),
-            color = textColor
-        )
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+        ) {
+            Text(
+                text = "$date  | ",
+                fontWeight = FontWeight.W400,
+                fontSize = 13.sp,
+                color = textColor
+            )
+
+            if (reminder != null) {
+                androidx.compose.foundation.layout.Spacer(modifier = Modifier.padding(start = 10.dp))
+                androidx.compose.material3.Icon(
+                    imageVector = androidx.compose.material.icons.Icons.Filled.Alarm,
+                    contentDescription = "Reminder",
+                    tint = textColor,
+                    modifier = Modifier.padding(end = 5.dp).size(16.dp)
+                )
+                Text(
+                    text = toString(SimpleDateFormat("dd/MM/YYYY HH:mm").format(Date(reminder))) + "  |  ",
+                    fontWeight = FontWeight.W400,
+                    fontSize = 13.sp,
+                    color = textColor
+                )
+            }
+            Text(
+                text = "${description.length} characters",
+                fontWeight = FontWeight.W400,
+                fontSize = 13.sp,
+                color = textColor
+            )
+        }
 
         GetInput(value = description, onValueChange = onDesChange,
             placeholder = "Start typing..",

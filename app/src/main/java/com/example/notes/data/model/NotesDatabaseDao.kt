@@ -35,4 +35,6 @@ interface NotesDatabaseDao {
     @Query("SELECT * FROM notes_tbl WHERE note_sync_state = 'PENDING'")
     suspend fun getPendingNotes(): List<NotesDataModel>
 
+    @Query("SELECT * FROM notes_tbl WHERE note_reminder IS NOT NULL AND note_reminder > :currentTime")
+    suspend fun getFutureReminders(currentTime: Long): List<NotesDataModel>
 }

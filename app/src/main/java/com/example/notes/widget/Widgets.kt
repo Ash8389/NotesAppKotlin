@@ -65,7 +65,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -101,7 +101,7 @@ fun NoteCard(
     }
     val colorOption = ColorOption.values().getOrElse(colorIndex) { ColorOption.Default }
     val isSystemInDarkTheme = androidx.compose.foundation.isSystemInDarkTheme()
-    val isDefault = colorIndex == 0
+    val isDefault = colorIndex == 1
     val cardColor = if (isDefault) MaterialTheme.colorScheme.primaryContainer else colorOption.darkColor
     val textColor = if (isDefault) MaterialTheme.colorScheme.onSurface else Color.White
 
@@ -129,12 +129,12 @@ fun NoteCard(
         Box( modifier = Modifier.fillMaxSize()) {
             Surface(
                 modifier =
-                if (marked.value) {
-                    Modifier
-                        .background(Color.Transparent)
-                        .alpha(0.5f)
-                        .fillMaxSize()
-                } else { Modifier.fillMaxSize() },
+                    if (marked.value) {
+                        Modifier
+                            .background(Color.Transparent)
+                            .alpha(0.5f)
+                            .fillMaxSize()
+                    } else { Modifier.fillMaxSize() },
                 color = Color.Transparent
             ) {
                 Column {
@@ -179,26 +179,26 @@ fun NoteCard(
                 }
             }
             if(totalSelected > 0)
-            Surface(
-                modifier = Modifier
-                    .align(alignment = Alignment.BottomEnd)
-                    .offset(x = (-4).dp, y = (-4).dp)
-                    .size(33.dp)
-                    .clip(CircleShape)
-                    .clickable {
-                        marked.value = !marked.value
-                        cardSelected()
-                    },
-                color = Color.Gray
+                Surface(
+                    modifier = Modifier
+                        .align(alignment = Alignment.BottomEnd)
+                        .offset(x = (-4).dp, y = (-4).dp)
+                        .size(33.dp)
+                        .clip(CircleShape)
+                        .clickable {
+                            marked.value = !marked.value
+                            cardSelected()
+                        },
+                    color = Color.Gray
 
-            ) {
-                if(marked.value)
-                    Icon(
-                        imageVector = Icons.Filled.CheckCircle,
-                        contentDescription = "selected",
-                        modifier = Modifier.size(30.dp),
-                    )
-            }
+                ) {
+                    if(marked.value)
+                        Icon(
+                            imageVector = Icons.Filled.CheckCircle,
+                            contentDescription = "selected",
+                            modifier = Modifier.size(30.dp),
+                        )
+                }
         }
     }
 }
@@ -217,12 +217,13 @@ fun AppBar(
     searchQuery: String = "",
     onSearchQueryChange: (String) -> Unit = {},
     isSearchActive: Boolean,
-    onSearchActiveChange: (Boolean) -> Unit
+    onSearchActiveChange: (Boolean) -> Unit,
+    containerColor: Color = MaterialTheme.colorScheme.surface
 ) {
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
     val focusRequester = remember { FocusRequester() }
 
-    if (isSearchActive && currentBackStackEntry?.destination?.route == ScreenName.HomeScreen.name) {
+    if (isSearchActive && (currentBackStackEntry?.destination?.route == ScreenName.HomeScreen.name || currentBackStackEntry?.destination?.route == ScreenName.LoadingScreen.name)) {
         BackHandler {
             if (searchQuery.isNotEmpty()) {
                 onSearchQueryChange("")
@@ -239,10 +240,14 @@ fun AppBar(
     }
 
     TopAppBar(
+        colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+            containerColor = Color.Transparent
+        ),
         title = {
-            if (currentBackStackEntry?.destination?.route == ScreenName.HomeScreen.name && selectedNotes == 0){
+            if ((currentBackStackEntry?.destination?.route == ScreenName.HomeScreen.name ||
+                        currentBackStackEntry?.destination?.route == ScreenName.LoadingScreen.name) && selectedNotes == 0){
                 if (isSearchActive) {
-                     TextField(
+                    TextField(
                         value = searchQuery,
                         onValueChange = onSearchQueryChange,
                         placeholder = { Text("Search...") },
@@ -257,7 +262,7 @@ fun AppBar(
                             unfocusedIndicatorColor = Color.Transparent
                         ),
                         trailingIcon = {
-                             Icon(
+                            Icon(
                                 imageVector = Icons.Filled.Close,
                                 contentDescription = "Close Search",
                                 modifier = Modifier.clickable {
@@ -276,20 +281,20 @@ fun AppBar(
             }
         },
         navigationIcon = {
-                    AnimatedVisibility(visible = selectedNotes>0 || currentBackStackEntry?.destination?.route != ScreenName.HomeScreen.name) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = null,
-                            modifier = Modifier
-                                .size(35.dp)
-                                .clickable {
-                                    goBack()
-                                }
-                        )
-                    }
+            AnimatedVisibility(visible = selectedNotes>0 || (currentBackStackEntry?.destination?.route != ScreenName.HomeScreen.name && currentBackStackEntry?.destination?.route != ScreenName.LoadingScreen.name)) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(35.dp)
+                        .clickable {
+                            goBack()
+                        }
+                )
+            }
         },
         actions = {
-            if (currentBackStackEntry?.destination?.route != ScreenName.HomeScreen.name) {
+            if (currentBackStackEntry?.destination?.route != ScreenName.HomeScreen.name && currentBackStackEntry?.destination?.route != ScreenName.LoadingScreen.name) {
 
                 Icon(
                     imageVector = Icons.Filled.Palette,
@@ -335,7 +340,17 @@ fun AppBar(
                 )
             }
         },
-        modifier = Modifier.padding(start = 5.dp)
+        modifier = modifier
+            .background(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        containerColor,
+                        containerColor.copy(alpha = 0.8f),
+                        containerColor.copy(alpha = 0.4f)
+                    )
+                )
+            )
+            .padding(start = 5.dp)
     )
 }
 
@@ -387,11 +402,11 @@ fun GetInput(
 }
 
 enum class ColorOption(val lightColor: Color, val darkColor: Color) {
-    Default(Color(0xFF1E293B), Color(0xFF1E293B)), // Slate 100 / 800
-    Red(Color(0xFFFEE2E2), Color(0xFF7F1D1D)),     // Red 100 / 900
+    Green(Color(0xFFDCFCE7), Color(0xFF1DD069)),   // Green 100 / 900
+    Default(Color(0xFF070101), Color(0xFF070101)), // Slate 100 / 800
+    Yellow(Color(0xFFF5E007), Color(0xFFFFC107)),  // Yellow 100 / 900
+    Red(Color(0xFFFEE2E2), Color(0xFFC62525)),     // Red 100 / 900
     Orange(Color(0xFFFFE4E6), Color(0xFF881337)),  // Rose 100 / 900 (using Rose for Orange slot as it's nicer)
-    Yellow(Color(0xFFFEF9C3), Color(0xFF713F12)),  // Yellow 100 / 900
-    Green(Color(0xFFDCFCE7), Color(0xFF14532D)),   // Green 100 / 900
     Teal(Color(0xFFCCFBF1), Color(0xFF134E4A)),    // Teal 100 / 900
     Blue(Color(0xFFDBEAFE), Color(0xFF1E3A8A)),    // Blue 100 / 900
     Purple(Color(0xFFF3E8FF), Color(0xFF581C87)),  // Purple 100 / 900
@@ -401,9 +416,23 @@ enum class ColorOption(val lightColor: Color, val darkColor: Color) {
 }
 
 @Composable
-fun ColorCards(onColorSelected: (Int) -> Unit) {
+fun ColorCards(
+    onColorSelected: (Int) -> Unit,
+    containerColor: Color = MaterialTheme.colorScheme.surface
+) {
     BottomAppBar (
-        modifier = Modifier.height(80.dp),
+        containerColor = Color.Transparent,
+        modifier = Modifier
+            .height(80.dp)
+            .background(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        containerColor.copy(alpha = 0.4f),
+                        containerColor.copy(alpha = 0.8f),
+                        containerColor
+                    )
+                )
+            ),
         actions = {
             androidx.compose.foundation.lazy.LazyRow(
                 modifier = Modifier.fillMaxWidth(),
@@ -442,10 +471,22 @@ fun BottomBar(
     pinned : Boolean,
     delete: () -> Unit,
     share: () -> Unit,
-    pin: () -> Unit
+    pin: () -> Unit,
+    containerColor: Color = MaterialTheme.colorScheme.surface
 ){
     BottomAppBar (
-        modifier = Modifier.height(80.dp),
+        containerColor = Color.Transparent,
+        modifier = modifier
+            .height(80.dp)
+            .background(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        containerColor.copy(alpha = 0.4f),
+                        containerColor.copy(alpha = 0.8f),
+                        containerColor
+                    )
+                )
+            ),
         actions = {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
                 IconButton(onClick = { pin() }) {
@@ -489,46 +530,46 @@ fun DeletePopUp(
         .height(220.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = RoundedCornerShape(20.dp),
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(5.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(5.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
 
             ) {
-                Text(
-                    text = "Delete notes",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 25.sp
+            Text(
+                text = "Delete notes",
+                fontWeight = FontWeight.Bold,
+                fontSize = 25.sp
 
-                )
-                Spacer(modifier = Modifier.padding(10.dp))
-                Text(
-                    text = "Delete $totalSelected item?",
-                    fontSize = 20.sp
-                )
-                Spacer(modifier = Modifier.padding(10.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceAround
-                ) {
-                    Button(onClick = { cancel() }) {
-                        Text(
-                            text = "Cancel",
-                            fontSize = 20.sp
-                        )
-                    }
-                    Button(onClick = { delete() }) {
-                        Text(
-                            text = "Delete",
-                            fontSize = 20.sp
-                        )
-                    }
-
+            )
+            Spacer(modifier = Modifier.padding(10.dp))
+            Text(
+                text = "Delete $totalSelected item?",
+                fontSize = 20.sp
+            )
+            Spacer(modifier = Modifier.padding(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceAround
+            ) {
+                Button(onClick = { cancel() }) {
+                    Text(
+                        text = "Cancel",
+                        fontSize = 20.sp
+                    )
                 }
+                Button(onClick = { delete() }) {
+                    Text(
+                        text = "Delete",
+                        fontSize = 20.sp
+                    )
+                }
+
             }
+        }
     }
 }
 
